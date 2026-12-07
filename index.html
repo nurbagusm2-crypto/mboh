@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechReview Clipper 9:16 — Client-Side Vertical Video Editor</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts untuk pilihan font caption & UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Poppins:wght@500;600;700&family=Roboto:wght@500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar untuk Panel Sidebar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155; 
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #06b6d4; 
+        }
+
+        /* Custom Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: #1e293b;
+            height: 6px;
+            border-radius: 999px;
+            border: 1px solid #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #06b6d4;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.6);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background-color: #22d3ee;
+        }
+        input[type="range"]:disabled::-webkit-slider-thumb {
+            background-color: #475569;
+            box-shadow: none;
+        }
+
+        /* Checkerboard pattern untuk background transparan canvas area */
+        .canvas-bg-grid {
+            background-color: #090d16;
+            background-image: radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans antialiased selection:bg-cyan-500 selection:text-slate-950 flex flex-col min-h-screen lg:h-screen lg:overflow-hidden">
+
+    <!-- HEADER / TOP BAR -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-bold text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
+                    TechReview <span class="text-cyan-400">Clipper</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">9:16</span>
+                </h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Client-Side Vertical Video Studio • 1080×1920</p>
+            </div>
+        </div>
+
+        <!-- Status Badge & Quick Info -->
+        <div class="flex items-center gap-3">
+            <div id="statusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-medium text-slate-300">
+                <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="statusText">Menunggu Video</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- NOTIFICATION / ERROR BANNER -->
+    <div id="alertBox" class="hidden bg-rose-950/90 border-b border-rose-500/50 text-rose-200 px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-4 z-30">
+        <div class="flex items-center gap-2">
+            <svg class="w-5 h-5 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span id="alertMessage">Pesan error akan muncul di sini.</span>
+        </div>
+        <button id="closeAlertBtn" class="text-rose-400 hover:text-white p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+
+    <!-- MAIN WORKSPACE (Responsive: Mobile stacked [Preview -> Controls -> Export], Desktop Split [Sidebar | Main Preview]) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+
+        <!-- =====================================================================
+             MAIN PREVIEW AREA (Order 1 on Mobile, Order 2 on Desktop)
+             ===================================================================== -->
+        <section class="order-1 lg:order-2 flex-1 canvas-bg-grid flex flex-col justify-between p-4 sm:p-6 relative min-h-[540px] lg:min-h-0">
+            
+            <!-- Top Preview Controls (Preview Clip & Safe Zone Toggle) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 z-10 mb-3">
+                <div class="flex items-center gap-2">
+                    <button id="btnPreviewClip" disabled class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none border border-slate-700 text-xs sm:text-sm font-semibold text-cyan-400 transition shadow-sm">
+                        <span>▶️</span> Preview Clip
+                    </button>
+                    <button id="btnResetFrame" disabled class="px-3 py-2 rounded-lg bg-slate-800/70 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none border border-slate-700/70 text-xs text-slate-300 transition" title="Kembali ke awal trim">
+                        ↺ Awal Trim
+                    </button>
+                </div>
+
+                <!-- Safe Zone Toggle -->
+                <label class="flex items-center gap-2 cursor-pointer bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-lg select-none">
+                    <input type="checkbox" id="toggleSafeZone" checked class="sr-only peer">
+                    <div class="w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all relative peer-checked:bg-cyan-500"></div>
+                    <span class="text-xs font-medium text-slate-300">Show Safe Zone</span>
+                </label>
+            </div>
+
+            <!-- Center 9:16 Canvas Wrapper -->
+            <div class="flex-1 flex items-center justify-center overflow-hidden my-1 relative">
+                <!-- Aspect Ratio 9:16 Container -->
+                <div id="canvasContainer" class="relative h-[420px] sm:h-[480px] lg:h-[calc(100vh-220px)] max-h-[760px] aspect-[9/16] bg-black rounded-2xl overflow-hidden shadow-2xl shadow-black/80 ring-1 ring-slate-700/80 flex items-center justify-center">
+                    
+                    <!-- Output Resolution Canvas (1080x1920) -->
+                    <canvas id="previewCanvas" width="1080" height="1920" class="w-full h-full object-contain block"></canvas>
+
+                    <!-- Empty State Overlay sebelum video diupload -->
+                    <div id="emptyCanvasOverlay" class="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center p-6 text-center">
+                        <div class="w-16 h-16 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center mb-4 text-cyan-400">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                            </svg>
+                        </div>
+                        <p class="text-sm font-semibold text-white mb-1">Canvas 9:16 Siap</p>
+                        <p class="text-xs text-slate-400 leading-relaxed">Upload video landscape atau vertikal untuk mulai memotong konten (1080×1920).</p>
+                    </div>
+
+                    <!-- Exporting Overlay Progress -->
+                    <div id="exportOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-30">
+                        <div class="w-12 h-12 border-4 border-slate-700 border-t-cyan-400 rounded-full animate-spin mb-4"></div>
+                        <h3 class="text-base font-bold text-white mb-1">Merender Video 9:16...</h3>
+                        <p class="text-xs text-slate-400 mb-4 max-w-[220px]">Merekam frame & sinkronisasi audio secara real-time. Jangan tutup tab ini.</p>
+                        <div class="w-full max-w-[220px] bg-slate-800 rounded-full h-2.5 overflow-hidden border border-slate-700 mb-2">
+                            <div id="exportProgressBar" class="bg-gradient-to-r from-cyan-400 to-blue-500 h-full w-0 transition-all duration-150"></div>
+                        </div>
+                        <span id="exportProgressText" class="text-xs font-mono text-cyan-400 font-semibold">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Playback Controls Bar -->
+            <div class="mt-3 bg-slate-900/90 backdrop-blur border border-slate-800 rounded-xl p-3 flex items-center gap-3 z-10 max-w-xl w-full mx-auto">
+                <button id="btnPlayPause" disabled class="w-9 h-9 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:bg-slate-800 disabled:text-slate-600 text-slate-950 flex items-center justify-center shrink-0 transition shadow-md shadow-cyan-500/20">
+                    <!-- Play Icon -->
+                    <svg id="iconPlay" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <!-- Pause Icon -->
+                    <svg id="iconPause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+
+                <div class="flex-1 flex flex-col gap-1">
+                    <input type="range" id="playbackScrubber" min="0" max="100" step="0.05" value="0" disabled class="w-full">
+                    <div class="flex justify-between text-[11px] font-mono text-slate-400">
+                        <span id="timeCurrent">00:00.0</span>
+                        <span id="trimIndicatorText" class="text-cyan-400/80 hidden sm:inline">Clip: 0.0s - 0.0s</span>
+                        <span id="timeDuration">00:00.0</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             SIDEBAR / EDITING CONTROLS (Order 2 on Mobile, Order 1 on Desktop)
+             ===================================================================== -->
+        <aside class="order-2 lg:order-1 w-full lg:w-[400px] xl:w-[430px] bg-slate-900 border-t lg:border-t-0 lg:border-r border-slate-800 flex flex-col lg:h-full shrink-0">
+            
+            <!-- Scrollable Controls Container -->
+            <div class="flex-1 lg:overflow-y-auto p-4 sm:p-5 space-y-6">
+
+                <!-- 1. VIDEO INPUT SECTION -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-[11px]">1</span>
+                            Video Sumber
+                        </h2>
+                    </div>
+
+                    <label id="dropZone" for="videoUploadInput" class="flex flex-col items-center justify-center w-full p-4 border-2 border-dashed border-slate-700 hover:border-cyan-400 rounded-xl bg-slate-950/60 hover:bg-slate-800/40 cursor-pointer transition group">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 rounded-lg bg-slate-800 group-hover:bg-cyan-500/20 text-cyan-400 transition">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                </svg>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-sm font-semibold text-white group-hover:text-cyan-300 transition">Pilih atau Drop File Video</p>
+                                <p class="text-xs text-slate-400">MP4, WebM, MOV, MKV (Client-side)</p>
+                            </div>
+                        </div>
+                        <input id="videoUploadInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,video/*" class="hidden">
+                    </label>
+
+                    <!-- Metadata Video Card -->
+                    <div id="videoMetadataCard" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs space-y-1.5">
+                        <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                            <span class="text-slate-400">File:</span>
+                            <span id="metaFileName" class="font-medium text-white truncate max-w-[220px]">video.mp4</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 pt-0.5 text-center">
+                            <div class="bg-slate-900 p-1.5 rounded-lg border border-slate-800/80">
+                                <span class="block text-[10px] text-slate-500 uppercase">Durasi</span>
+                                <span id="metaDuration" class="font-mono font-semibold text-cyan-400">00:00</span>
+                            </div>
+                            <div class="bg-slate-900 p-1.5 rounded-lg border border-slate-800/80">
+                                <span class="block text-[10px] text-slate-500 uppercase">Resolusi</span>
+                                <span id="metaResolution" class="font-mono font-semibold text-slate-200">1920×1080</span>
+                            </div>
+                            <div class="bg-slate-900 p-1.5 rounded-lg border border-slate-800/80">
+                                <span class="block text-[10px] text-slate-500 uppercase">Ukuran</span>
+                                <span id="metaSize" class="font-mono font-semibold text-slate-200">0 MB</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-800">
+
+                <!-- 2. VIDEO TRIMMER SECTION -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-[11px]">2</span>
+                            Video Trimmer
+                        </h2>
+                        <span class="text-xs font-mono bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded">
+                            Durasi Clip: <strong id="clipDurationDisplay">0.0s</strong>
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                            <div class="flex justify-between items-center mb-1">
+                                <label for="trimStartInput" class="text-[11px] font-medium text-slate-400">Mulai (Detik)</label>
+                                <button id="btnSetStartNow" disabled class="text-[10px] text-cyan-400 hover:underline disabled:opacity-40">Set Posisi Kini</button>
+                            </div>
+                            <input type="number" id="trimStartInput" min="0" step="0.1" value="0" disabled class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:outline-none focus:border-cyan-400 disabled:opacity-50">
+                        </div>
+
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                            <div class="flex justify-between items-center mb-1">
+                                <label for="trimEndInput" class="text-[11px] font-medium text-slate-400">Selesai (Detik)</label>
+                                <button id="btnSetEndNow" disabled class="text-[10px] text-cyan-400 hover:underline disabled:opacity-40">Set Posisi Kini</button>
+                            </div>
+                            <input type="number" id="trimEndInput" min="0.1" step="0.1" value="0" disabled class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-mono text-white focus:outline-none focus:border-cyan-400 disabled:opacity-50">
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-800">
+
+                <!-- 3. CROP & SMART FRAMING SECTION -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-[11px]">3</span>
+                            Crop & Smart Framing (9:16)
+                        </h2>
+                        <span id="cropXValueLabel" class="text-xs font-mono text-slate-300 bg-slate-800 px-2 py-0.5 rounded">50%</span>
+                    </div>
+
+                    <!-- Preset Framing Buttons -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-crop="15" class="crop-preset-btn py-2 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center justify-center gap-1">
+                            👈 Kiri
+                        </button>
+                        <button type="button" data-crop="50" class="crop-preset-btn py-2 px-2 rounded-lg bg-cyan-500/20 border border-cyan-500 text-xs font-semibold text-cyan-300 transition flex items-center justify-center gap-1">
+                            👤 Tengah
+                        </button>
+                        <button type="button" data-crop="85" class="crop-preset-btn py-2 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center justify-center gap-1">
+                            Kanan 👉
+                        </button>
+                    </div>
+
+                    <!-- Horizontal Crop Slider -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                        <div class="flex justify-between text-[11px] text-slate-400 mb-1.5">
+                            <span>Geser Horizontal</span>
+                            <span>0% (Kiri) — 100% (Kanan)</span>
+                        </div>
+                        <input type="range" id="cropXSlider" min="0" max="100" value="50" class="w-full">
+                    </div>
+                </div>
+
+                <hr class="border-slate-800">
+
+                <!-- 4. CAPTION EDITOR & STYLING SECTION -->
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                            <span class="w-5 h-5 rounded bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-[11px]">4</span>
+                            Caption Editor
+                        </h2>
+                        <button id="btnClearCaption" class="text-[11px] text-slate-400 hover:text-rose-400 transition">Hapus Teks</button>
+                    </div>
+
+                    <!-- Textarea Caption -->
+                    <div>
+                        <textarea id="captionText" rows="2" placeholder="Ketik caption menarik di sini..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 resize-none">Ini alasan kenapa fitur ini sangat berguna untuk content creator.</textarea>
+                    </div>
+
+                    <!-- Font Family & Alignment -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-400 mb-1">Font Family</label>
+                            <select id="fontFamilySelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-cyan-400">
+                                <option value="Montserrat" selected>Montserrat (Bold)</option>
+                                <option value="Poppins">Poppins</option>
+                                <option value="Inter">Inter</option>
+                                <option value="Roboto">Roboto</option>
+                                <option value="Bebas Neue">Bebas Neue</option>
+                                <option value="Anton">Anton</option>
+                                <option value="Impact">Impact</option>
+                                <option value="Arial">Arial</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-400 mb-1">Text Alignment</label>
+                            <div class="grid grid-cols-3 bg-slate-950 border border-slate-700 rounded-lg p-0.5">
+                                <button type="button" data-align="left" class="align-btn py-1.5 rounded text-xs font-medium text-slate-400 hover:text-white transition">Left</button>
+                                <button type="button" data-align="center" class="align-btn py-1.5 rounded text-xs font-semibold bg-cyan-500 text-slate-950 transition">Center</button>
+                                <button type="button" data-align="right" class="align-btn py-1.5 rounded text-xs font-medium text-slate-400 hover:text-white transition">Right</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Font Size & Caption Width -->
+                    <div class="grid grid-cols-2 gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3">
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Ukuran Font</span>
+                                <span id="fontSizeLabel" class="font-mono text-cyan-400">56px</span>
+                            </div>
+                            <input type="range" id="fontSizeSlider" min="24" max="120" value="56" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Lebar Area Teks</span>
+                                <span id="captionWidthLabel" class="font-mono text-cyan-400">85%</span>
+                            </div>
+                            <input type="range" id="captionWidthSlider" min="40" max="95" value="85" class="w-full">
+                        </div>
+                    </div>
+
+                    <!-- Colors & Outline Stroke -->
+                    <div class="grid grid-cols-2 gap-3 bg-slate-950 border border-slate-800 rounded-xl p-3">
+                        <!-- Font Color -->
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1.5">Warna Teks</label>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="fontColorPicker" value="#FFFFFF" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0 p-0">
+                                <span id="fontColorHex" class="text-xs font-mono text-slate-300">#FFFFFF</span>
+                            </div>
+                        </div>
+
+                        <!-- Outline Color & Size -->
+                        <div>
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-1.5">
+                                <span>Outline Stroke</span>
+                                <span id="outlineSizeLabel" class="font-mono text-cyan-400">5px</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="outlineColorPicker" value="#000000" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0">
+                                <input type="range" id="outlineSizeSlider" min="0" max="10" step="0.5" value="5" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Caption Background -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-[11px] font-medium text-slate-400">Background Caption</label>
+                            <select id="bgModeSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-400">
+                                <option value="none">None (Tanpa BG)</option>
+                                <option value="semi" selected>Semi Transparent</option>
+                                <option value="solid">Solid</option>
+                            </select>
+                        </div>
+
+                        <div id="bgControlsGroup" class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-800/80">
+                            <div class="flex items-center gap-2">
+                                <input type="color" id="bgColorPicker" value="#000000" class="w-7 h-7 rounded cursor-pointer bg-transparent border-0 p-0">
+                                <span class="text-[11px] text-slate-400">Warna BG</span>
+                            </div>
+                            <div id="bgOpacityWrapper">
+                                <div class="flex justify-between text-[10px] text-slate-400 mb-0.5">
+                                    <span>Opacity</span>
+                                    <span id="bgOpacityLabel" class="font-mono text-cyan-400">65%</span>
+                                </div>
+                                <input type="range" id="bgOpacitySlider" min="10" max="100" value="65" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Caption Position (Presets + X/Y Sliders) -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-medium text-slate-400">Posisi Caption</span>
+                            <div class="flex gap-1.5">
+                                <button type="button" data-posy="22" class="pos-preset-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700">Atas</button>
+                                <button type="button" data-posy="50" class="pos-preset-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700">Tengah</button>
+                                <button type="button" data-posy="76" class="pos-preset-btn px-2.5 py-1 rounded bg-cyan-500/20 text-[11px] text-cyan-300 border border-cyan-500">Bawah</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <span class="text-slate-400">Horizontal (X)</span>
+                                    <span id="posXLabel" class="font-mono text-cyan-400">50%</span>
+                                </div>
+                                <input type="range" id="posXSlider" min="0" max="100" value="50" class="w-full">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[11px] mb-1">
+                                    <span class="text-slate-400">Vertikal (Y)</span>
+                                    <span id="posYLabel" class="font-mono text-cyan-400">76%</span>
+                                </div>
+                                <input type="range" id="posYSlider" min="0" max="100" value="76" class="w-full">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- =================================================================
+                 STICKY EXPORT ACTION FOOTER (Order 3 on Mobile, Bottom Sidebar on Desktop)
+                 ================================================================= -->
+            <div class="p-4 bg-slate-950 border-t border-slate-800 shrink-0">
+                <button id="btnExportVideo" disabled class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-sm sm:text-base shadow-lg shadow-cyan-500/20 transition flex items-center justify-center gap-2">
+                    <span>⚡</span> Pangkas & Unduh (9:16)
+                </button>
+                <p id="exportHintText" class="text-[11px] text-center text-slate-500 mt-2">
+                    Output: 1080×1920 WebM dengan Audio Asli
+                </p>
+            </div>
+        </aside>
+
+    </main>
+
+    <!-- HIDDEN HTML5 VIDEO ELEMENT SEBAGAI SOURCE -->
+    <video id="sourceVideo" playsinline crossorigin="anonymous" class="hidden"></video>
+
+    <!-- =========================================================================
+         MODULAR VANILLA JAVASCRIPT ENGINE
+         ========================================================================= -->
+    <script>
+        /**
+         * TechReview Clipper 9:16
+         * Client-Side Video Cropping, Captioning & Rendering Engine
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // =================================================================
+            // 1. STATE MANAGEMENT
+            // =================================================================
+            const state = {
+                videoLoaded: false,
+                fileName: '',
+                videoDuration: 0,
+                videoWidth: 0,
+                videoHeight: 0,
+                
+                // Trim Settings (dalam detik)
+                trimStart: 0,
+                trimEnd: 0,
+                isPreviewingClip: false,
+
+                // Framing / Crop Settings
+                cropXPercent: 50, // 0 = paling kiri, 50 = tengah, 100 = paling kanan
+
+                // Caption Settings
+                captionText: 'Ini alasan kenapa fitur ini sangat berguna untuk content creator.',
+                fontFamily: 'Montserrat',
+                fontSize: 56,
+                fontColor: '#FFFFFF',
+                outlineSize: 5,
+                outlineColor: '#000000',
+                bgMode: 'semi', // 'none', 'semi', 'solid'
+                bgColor: '#000000',
+                bgOpacity: 65,
+                textAlign: 'center', // 'left', 'center', 'right'
+                captionWidthPercent: 85,
+                posXPercent: 50,
+                posYPercent: 76,
+
+                // UI & Export State
+                showSafeZone: true,
+                isExporting: false
+            };
+
+            // Target Resolusi Output 9:16
+            const CANVAS_WIDTH = 1080;
+            const CANVAS_HEIGHT = 1920;
+
+            // =================================================================
+            // 2. DOM ELEMENTS REFERENCES
+            // =================================================================
+            const dom = {
+                // Media & Canvas
+                video: document.getElementById('sourceVideo'),
+                canvas: document.getElementById('previewCanvas'),
+                ctx: document.getElementById('previewCanvas').getContext('2d', { alpha: false }),
+                emptyOverlay: document.getElementById('emptyCanvasOverlay'),
+                exportOverlay: document.getElementById('exportOverlay'),
+                exportProgressBar: document.getElementById('exportProgressBar'),
+                exportProgressText: document.getElementById('exportProgressText'),
+
+                // Status & Alerts
+                statusDot: document.getElementById('statusDot'),
+                statusText: document.getElementById('statusText'),
+                alertBox: document.getElementById('alertBox'),
+                alertMessage: document.getElementById('alertMessage'),
+                closeAlertBtn: document.getElementById('closeAlertBtn'),
+
+                // Upload & Metadata
+                uploadInput: document.getElementById('videoUploadInput'),
+                dropZone: document.getElementById('dropZone'),
+                metaCard: document.getElementById('videoMetadataCard'),
+                metaFileName: document.getElementById('metaFileName'),
+                metaDuration: document.getElementById('metaDuration'),
+                metaResolution: document.getElementById('metaResolution'),
+                metaSize: document.getElementById('metaSize'),
+
+                // Playback Controls
+                btnPlayPause: document.getElementById('btnPlayPause'),
+                iconPlay: document.getElementById('iconPlay'),
+                iconPause: document.getElementById('iconPause'),
+                scrubber: document.getElementById('playbackScrubber'),
+                timeCurrent: document.getElementById('timeCurrent'),
+                timeDuration: document.getElementById('timeDuration'),
+                trimIndicatorText: document.getElementById('trimIndicatorText'),
+                btnPreviewClip: document.getElementById('btnPreviewClip'),
+                btnResetFrame: document.getElementById('btnResetFrame'),
+                toggleSafeZone: document.getElementById('toggleSafeZone'),
+
+                // Trim Controls
+                trimStartInput: document.getElementById('trimStartInput'),
+                trimEndInput: document.getElementById('trimEndInput'),
+                btnSetStartNow: document.getElementById('btnSetStartNow'),
+                btnSetEndNow: document.getElementById('btnSetEndNow'),
+                clipDurationDisplay: document.getElementById('clipDurationDisplay'),
+
+                // Framing Controls
+                cropXSlider: document.getElementById('cropXSlider'),
+                cropXValueLabel: document.getElementById('cropXValueLabel'),
+                cropPresetBtns: document.querySelectorAll('.crop-preset-btn'),
+
+                // Caption Controls
+                captionText: document.getElementById('captionText'),
+                btnClearCaption: document.getElementById('btnClearCaption'),
+                fontFamilySelect: document.getElementById('fontFamilySelect'),
+                alignBtns: document.querySelectorAll('.align-btn'),
+                fontSizeSlider: document.getElementById('fontSizeSlider'),
+                fontSizeLabel: document.getElementById('fontSizeLabel'),
+                captionWidthSlider: document.getElementById('captionWidthSlider'),
+                captionWidthLabel: document.getElementById('captionWidthLabel'),
+                fontColorPicker: document.getElementById('fontColorPicker'),
+                fontColorHex: document.getElementById('fontColorHex'),
+                outlineColorPicker: document.getElementById('outlineColorPicker'),
+                outlineSizeSlider: document.getElementById('outlineSizeSlider'),
+                outlineSizeLabel: document.getElementById('outlineSizeLabel'),
+                bgModeSelect: document.getElementById('bgModeSelect'),
+                bgControlsGroup: document.getElementById('bgControlsGroup'),
+                bgColorPicker: document.getElementById('bgColorPicker'),
+                bgOpacityWrapper: document.getElementById('bgOpacityWrapper'),
+                bgOpacitySlider: document.getElementById('bgOpacitySlider'),
+                bgOpacityLabel: document.getElementById('bgOpacityLabel'),
+                posPresetBtns: document.querySelectorAll('.pos-preset-btn'),
+                posXSlider: document.getElementById('posXSlider'),
+                posXLabel: document.getElementById('posXLabel'),
+                posYSlider: document.getElementById('posYSlider'),
+                posYLabel: document.getElementById('posYLabel'),
+
+                // Export
+                btnExportVideo: document.getElementById('btnExportVideo'),
+                exportHintText: document.getElementById('exportHintText')
+            };
+
+            // Web Audio API Context & Nodes (untuk sinkronisasi audio saat export)
+            let audioCtx = null;
+            let audioSourceNode = null;
+            let audioDestNode = null;
+            let animationFrameId = null;
+
+            // =================================================================
+            // 3. UTILITY & HELPER FUNCTIONS
+            // =================================================================
+            function formatTime(seconds) {
+                if (isNaN(seconds) || seconds < 0) return '00:00.0';
+                const mins = Math.floor(seconds / 60);
+                const secs = Math.floor(seconds % 60);
+                const tenths = Math.floor((seconds % 1) * 10);
+                return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+            }
+
+            function formatBytes(bytes) {
+                if (bytes === 0) return '0 Bytes';
+                const k = 1024;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+            }
+
+            function hexToRgba(hex, alpha) {
+                const r = parseInt(hex.slice(1, 3), 16);
+                const g = parseInt(hex.slice(3, 5), 16);
+                const b = parseInt(hex.slice(5, 7), 16);
+                return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            }
+
+            function setStatus(type, text) {
+                dom.statusText.textContent = text;
+                dom.statusDot.className = 'w-2 h-2 rounded-full ';
+                if (type === 'idle') dom.statusDot.classList.add('bg-slate-500');
+                if (type === 'loading') dom.statusDot.classList.add('bg-amber-400', 'animate-pulse');
+                if (type === 'ready') dom.statusDot.classList.add('bg-emerald-400');
+                if (type === 'exporting') dom.statusDot.classList.add('bg-cyan-400', 'animate-ping');
+                if (type === 'error') dom.statusDot.classList.add('bg-rose-500');
+            }
+
+            function showError(msg) {
+                dom.alertMessage.textContent = msg;
+                dom.alertBox.classList.remove('hidden');
+                setStatus('error', 'Terjadi Kesalahan');
+            }
+
+            function hideError() {
+                dom.alertBox.classList.add('hidden');
+            }
+
+            dom.closeAlertBtn.addEventListener('click', hideError);
+
+            // =================================================================
+            // 4. VIDEO UPLOAD & METADATA HANDLING
+            // =================================================================
+            function handleVideoFile(file) {
+                if (!file) return;
+                hideError();
+
+                // Validasi tipe dasar
+                if (!file.type.startsWith('video/') && !file.name.match(/\.(mp4|webm|mov|mkv)$/i)) {
+                    showError('Format file tidak didukung. Harap pilih file video (MP4, WebM, MOV, atau MKV).');
+                    return;
+                }
+
+                setStatus('loading', 'Memuat Video...');
+
+                // Hentikan pemutaran sebelumnya jika ada
+                dom.video.pause();
+                state.isPreviewingClip = false;
+
+                const fileURL = URL.createObjectURL(file);
+                dom.video.src = fileURL;
+                dom.video.load();
+
+                dom.video.onloadedmetadata = () => {
+                    const dur = dom.video.duration;
+                    if (!dur || isNaN(dur) || dur === Infinity) {
+                        showError('Durasi video tidak valid atau file rusak.');
+                        return;
+                    }
+
+                    state.videoLoaded = true;
+                    state.fileName = file.name;
+                    state.videoDuration = dur;
+                    state.videoWidth = dom.video.videoWidth || 1920;
+                    state.videoHeight = dom.video.videoHeight || 1080;
+
+                    // Set default trim (0 sampai maksimal 30 detik atau akhir video)
+                    state.trimStart = 0;
+                    state.trimEnd = parseFloat(dur.toFixed(1));
+
+                    // Update UI Metadata
+                    dom.metaFileName.textContent = file.name;
+                    dom.metaDuration.textContent = formatTime(dur);
+                    dom.metaResolution.textContent = `${state.videoWidth}×${state.videoHeight}`;
+                    dom.metaSize.textContent = formatBytes(file.size);
+                    dom.metaCard.classList.remove('hidden');
+
+                    // Update Trim Inputs
+                    dom.trimStartInput.max = dur.toFixed(1);
+                    dom.trimEndInput.max = dur.toFixed(1);
+                    dom.trimStartInput.value = state.trimStart;
+                    dom.trimEndInput.value = state.trimEnd;
+                    updateTrimDisplay();
+
+                    // Update Playback Scrubber
+                    dom.scrubber.max = dur;
+                    dom.scrubber.value = 0;
+                    dom.timeDuration.textContent = formatTime(dur);
+                    dom.timeCurrent.textContent = formatTime(0);
+
+                    // Enable Controls
+                    enableEditorControls(true);
+                    dom.emptyOverlay.classList.add('hidden');
+                    setStatus('ready', 'Siap Diedit');
+
+                    // Seek ke frame awal & render langsung
+                    dom.video.currentTime = 0.01;
+                };
+
+                dom.video.onerror = () => {
+                    state.videoLoaded = false;
+                    enableEditorControls(false);
+                    showError('Browser gagal mendekode video ini. Pastikan codec video didukung oleh browser Anda (misal H.264/MP4 atau VP8/VP9/WebM).');
+                };
+            }
+
+            function enableEditorControls(enabled) {
+                dom.btnPlayPause.disabled = !enabled;
+                dom.scrubber.disabled = !enabled;
+                dom.btnPreviewClip.disabled = !enabled;
+                dom.btnResetFrame.disabled = !enabled;
+                dom.trimStartInput.disabled = !enabled;
+                dom.trimEndInput.disabled = !enabled;
+                dom.btnSetStartNow.disabled = !enabled;
+                dom.btnSetEndNow.disabled = !enabled;
+                dom.btnExportVideo.disabled = !enabled;
+            }
+
+            // Input File & Drag-and-Drop Events
+            dom.uploadInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    handleVideoFile(e.target.files[0]);
+                }
+            });
+
+            dom.dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dom.dropZone.classList.add('border-cyan-400', 'bg-slate-800/60');
+            });
+
+            dom.dropZone.addEventListener('dragleave', () => {
+                dom.dropZone.classList.remove('border-cyan-400', 'bg-slate-800/60');
+            });
+
+            dom.dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dom.dropZone.classList.remove('border-cyan-400', 'bg-slate-800/60');
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    handleVideoFile(e.dataTransfer.files[0]);
+                }
+            });
+
+            // =================================================================
+            // 5. CANVAS RENDERING ENGINE (CROP 9:16 + CAPTION + SAFE ZONE)
+            // =================================================================
+            function renderCanvasFrame(includeSafeZone = true) {
+                const ctx = dom.ctx;
+
+                // 1. Bersihkan Canvas (Background Hitam)
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+                // 2. Gambar Video dengan Metode Aspect-Fill Crop (Tanpa Stretching)
+                if (state.videoLoaded && dom.video.readyState >= 2) {
+                    const vw = dom.video.videoWidth;
+                    const vh = dom.video.videoHeight;
+
+                    if (vw > 0 && vh > 0) {
+                        const targetRatio = CANVAS_WIDTH / CANVAS_HEIGHT; // 9 / 16 = 0.5625
+                        const videoRatio = vw / vh;
+
+                        let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
+
+                        if (videoRatio > targetRatio) {
+                            // Video lebih lebar dari 9:16 (misal 16:9 landscape) -> Crop kiri & kanan
+                            sHeight = vh;
+                            sWidth = vh * targetRatio;
+                            const maxOffsetX = vw - sWidth;
+                            sx = maxOffsetX * (state.cropXPercent / 100);
+                            sy = 0;
+                        } else {
+                            // Video lebih tinggi dari 9:16 -> Crop atas & bawah (center)
+                            sWidth = vw;
+                            sHeight = vw / targetRatio;
+                            sx = 0;
+                            sy = (vh - sHeight) / 2;
+                        }
+
+                        ctx.drawImage(
+                            dom.video,
+                            sx, sy, sWidth, sHeight,
+                            0, 0, CANVAS_WIDTH, CANVAS_HEIGHT
+                        );
+                    }
+                }
+
+                // 3. Render Caption (Teks + Wrapping + Background + Outline)
+                renderCaption(ctx);
+
+                // 4. Render Safe Zone Guide (Hanya saat preview, tidak saat export)
+                if (includeSafeZone && state.showSafeZone && !state.isExporting) {
+                    renderSafeZoneOverlay(ctx);
+                }
+            }
+
+            /**
+             * Membungkus teks otomatis (Auto Text Wrapping) dan merendernya ke canvas
+             */
+            function renderCaption(ctx) {
+                const rawText = state.captionText.trim();
+                if (!rawText) return;
+
+                ctx.save();
+
+                // Konfigurasi Font
+                const fontWeight = ['Bebas Neue', 'Anton', 'Impact'].includes(state.fontFamily) ? '400' : '700';
+                ctx.font = `${fontWeight} ${state.fontSize}px "${state.fontFamily}", sans-serif`;
+                ctx.textBaseline = 'middle';
+
+                // Lebar maksimal area teks berdasarkan slider Caption Width
+                const maxTextWidth = CANVAS_WIDTH * (state.captionWidthPercent / 100);
+                const lineHeight = state.fontSize * 1.25;
+
+                // Pecah paragraf berdasarkan enter (\n) lalu bungkus kata per kata
+                const paragraphs = rawText.split('\n');
+                const lines = [];
+
+                paragraphs.forEach(paragraph => {
+                    const words = paragraph.split(' ');
+                    let currentLine = '';
+
+                    for (let i = 0; i < words.length; i++) {
+                        const word = words[i];
+                        const testLine = currentLine ? `${currentLine} ${word}` : word;
+                        const metrics = ctx.measureText(testLine);
+
+                        if (metrics.width > maxTextWidth && currentLine !== '') {
+                            lines.push(currentLine);
+                            currentLine = word;
+                        } else {
+                            currentLine = testLine;
+                        }
+                    }
+                    if (currentLine) {
+                        lines.push(currentLine);
+                    }
+                });
+
+                if (lines.length === 0) {
+                    ctx.restore();
+                    return;
+                }
+
+                // Hitung dimensi total blok teks
+                let widestLine = 0;
+                lines.forEach(line => {
+                    const w = ctx.measureText(line).width;
+                    if (w > widestLine) widestLine = w;
+                });
+
+                const totalTextHeight = lines.length * lineHeight;
+                const padX = state.fontSize * 0.45;
+                const padY = state.fontSize * 0.3;
+                const boxWidth = widestLine + padX * 2;
+                const boxHeight = totalTextHeight + padY * 2;
+
+                // Hitung koordinat X & Y berdasarkan slider posisi (0% - 100%)
+                // Jaga agar blok caption tidak keluar dari batas frame (Clamping)
+                const safeMargin = 36;
+                const minCenterX = Math.max(safeMargin + boxWidth / 2, boxWidth / 2);
+                const maxCenterX = Math.min(CANVAS_WIDTH - safeMargin - boxWidth / 2, CANVAS_WIDTH - boxWidth / 2);
+                
+                let centerX = (state.posXPercent / 100) * CANVAS_WIDTH;
+                if (minCenterX <= maxCenterX) {
+                    centerX = Math.max(minCenterX, Math.min(maxCenterX, centerX));
+                } else {
+                    centerX = CANVAS_WIDTH / 2;
+                }
+
+                const minCenterY = safeMargin + boxHeight / 2;
+                const maxCenterY = CANVAS_HEIGHT - safeMargin - boxHeight / 2;
+                let centerY = (state.posYPercent / 100) * CANVAS_HEIGHT;
+                centerY = Math.max(minCenterY, Math.min(maxCenterY, centerY));
+
+                // Gambar Background Box jika aktif
+                if (state.bgMode !== 'none') {
+                    const alpha = state.bgMode === 'solid' ? 1 : (state.bgOpacity / 100);
+                    ctx.fillStyle = hexToRgba(state.bgColor, alpha);
+
+                    const rectX = centerX - boxWidth / 2;
+                    const rectY = centerY - boxHeight / 2;
+                    const radius = 20;
+
+                    ctx.beginPath();
+                    ctx.roundRect(rectX, rectY, boxWidth, boxHeight, radius);
+                    ctx.fill();
+                }
+
+                // Tentukan titik X teks berdasarkan Alignment
+                ctx.textAlign = state.textAlign;
+                let textDrawX = centerX;
+                if (state.textAlign === 'left') {
+                    textDrawX = centerX - widestLine / 2;
+                } else if (state.textAlign === 'right') {
+                    textDrawX = centerX + widestLine / 2;
+                }
+
+                // Render setiap baris teks
+                const startY = centerY - (totalTextHeight / 2) + (lineHeight / 2);
+
+                lines.forEach((line, index) => {
+                    const lineY = startY + index * lineHeight;
+
+                    // Outline / Stroke
+                    if (state.outlineSize > 0) {
+                        ctx.lineJoin = 'round';
+                        ctx.miterLimit = 2;
+                        ctx.lineWidth = state.outlineSize * 2.5; // Skala proporsional untuk resolusi 1080p
+                        ctx.strokeStyle = state.outlineColor;
+                        ctx.strokeText(line, textDrawX, lineY);
+                    }
+
+                    // Fill Teks Utama
+                    ctx.fillStyle = state.fontColor;
+                    ctx.fillText(line, textDrawX, lineY);
+                });
+
+                ctx.restore();
+            }
+
+            /**
+             * Panduan Safe Zone untuk TikTok / Reels / YouTube Shorts
+             */
+            function renderSafeZoneOverlay(ctx) {
+                ctx.save();
+
+                // Area UI Bawah (Deskripsi, Audio, Tombol) ~22% bawah
+                // Area UI Kanan (Like, Comment, Share) ~14% kanan bawah
+                // Area UI Atas (Following/For You, Search) ~10% atas
+                const topSafe = 190;
+                const bottomSafe = CANVAS_HEIGHT - 420;
+                const leftSafe = 60;
+                const rightSafe = CANVAS_WIDTH - 150;
+
+                // Arsir area bahaya (tertutup UI platform) secara halus
+                ctx.fillStyle = 'rgba(244, 63, 94, 0.12)';
+                ctx.fillRect(0, 0, CANVAS_WIDTH, topSafe); // Atas
+                ctx.fillRect(0, bottomSafe, CANVAS_WIDTH, CANVAS_HEIGHT - bottomSafe); // Bawah
+                ctx.fillRect(rightSafe, topSafe, CANVAS_WIDTH - rightSafe, bottomSafe - topSafe); // Kanan
+
+                // Garis batas Safe Zone Cyan putus-putus
+                ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([16, 12]);
+                ctx.strokeRect(leftSafe, topSafe, rightSafe - leftSafe, bottomSafe - topSafe);
+
+                // Label Safe Zone
+                ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(34, 211, 238, 0.9)';
+                ctx.font = '600 24px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText('SAFE ZONE (TikTok / Reels / Shorts)', leftSafe + 16, topSafe + 38);
+
+                ctx.restore();
+            }
+
+            // =================================================================
+            // 6. PLAYBACK LOOP & TRIM LOGIC
+            // =================================================================
+            function startRenderLoop() {
+                function loop() {
+                    if (state.videoLoaded) {
+                        // Jika mode Preview Clip aktif, hentikan otomatis saat mencapai trimEnd
+                        if (state.isPreviewingClip && !dom.video.paused) {
+                            if (dom.video.currentTime >= state.trimEnd) {
+                                dom.video.pause();
+                                dom.video.currentTime = state.trimEnd;
+                                state.isPreviewingClip = false;
+                                updatePlayPauseIcons();
+                            }
+                        }
+
+                        // Update scrubber & waktu
+                        if (!dom.video.paused) {
+                            dom.scrubber.value = dom.video.currentTime;
+                            dom.timeCurrent.textContent = formatTime(dom.video.currentTime);
+                        }
+
+                        renderCanvasFrame(!state.isExporting);
+                    }
+                    animationFrameId = requestAnimationFrame(loop);
+                }
+                animationFrameId = requestAnimationFrame(loop);
+            }
+
+            // Mulai loop render sejak awal
+            startRenderLoop();
+
+            function updatePlayPauseIcons() {
+                if (dom.video.paused) {
+                    dom.iconPlay.classList.remove('hidden');
+                    dom.iconPause.classList.add('hidden');
+                } else {
+                    dom.iconPlay.classList.add('hidden');
+                    dom.iconPause.classList.remove('hidden');
+                }
+            }
+
+            dom.btnPlayPause.addEventListener('click', () => {
+                if (!state.videoLoaded || state.isExporting) return;
+                state.isPreviewingClip = false;
+                if (dom.video.paused) {
+                    dom.video.play();
+                } else {
+                    dom.video.pause();
+                }
+                updatePlayPauseIcons();
+            });
+
+            dom.video.addEventListener('play', updatePlayPauseIcons);
+            dom.video.addEventListener('pause', updatePlayPauseIcons);
+            dom.video.addEventListener('seeked', () => {
+                dom.timeCurrent.textContent = formatTime(dom.video.currentTime);
+                renderCanvasFrame(!state.isExporting);
+            });
+
+            dom.scrubber.addEventListener('input', (e) => {
+                if (!state.videoLoaded || state.isExporting) return;
+                state.isPreviewingClip = false;
+                const seekTime = parseFloat(e.target.value);
+                dom.video.currentTime = seekTime;
+                dom.timeCurrent.textContent = formatTime(seekTime);
+            });
+
+            // Tombol Preview Clip
+            dom.btnPreviewClip.addEventListener('click', () => {
+                if (!state.videoLoaded || state.isExporting) return;
+                if (!validateTrimTimes()) return;
+
+                hideError();
+                state.isPreviewingClip = true;
+                dom.video.currentTime = state.trimStart;
+                dom.video.play().catch(err => {
+                    showError('Gagal memutar preview: ' + err.message);
+                });
+            });
+
+            // Tombol Reset ke Awal Trim
+            dom.btnResetFrame.addEventListener('click', () => {
+                if (!state.videoLoaded || state.isExporting) return;
+                dom.video.pause();
+                dom.video.currentTime = state.trimStart;
+            });
+
+            // =================================================================
+            // 7. TRIM VALIDATION & EVENTS
+            // =================================================================
+            function validateTrimTimes() {
+                let start = parseFloat(dom.trimStartInput.value);
+                let end = parseFloat(dom.trimEndInput.value);
+
+                if (isNaN(start) || start < 0) {
+                    showError('Waktu mulai tidak boleh negatif.');
+                    return false;
+                }
+                if (isNaN(end) || end > state.videoDuration) {
+                    showError(`Waktu selesai tidak boleh melebihi durasi video (${state.videoDuration.toFixed(1)}s).`);
+                    return false;
+                }
+                if (end <= start) {
+                    showError('Waktu selesai harus lebih besar daripada waktu mulai.');
+                    return false;
+                }
+
+                hideError();
+                state.trimStart = start;
+                state.trimEnd = end;
+                updateTrimDisplay();
+                return true;
+            }
+
+            function updateTrimDisplay() {
+                const clipDur = Math.max(0, state.trimEnd - state.trimStart);
+                dom.clipDurationDisplay.textContent = `${clipDur.toFixed(1)}s`;
+                dom.trimIndicatorText.textContent = `Clip: ${state.trimStart.toFixed(1)}s - ${state.trimEnd.toFixed(1)}s`;
+            }
+
+            dom.trimStartInput.addEventListener('change', () => {
+                if (validateTrimTimes() && dom.video.paused) {
+                    dom.video.currentTime = state.trimStart;
+                }
+            });
+
+            dom.trimEndInput.addEventListener('change', () => {
+                validateTrimTimes();
+            });
+
+            dom.btnSetStartNow.addEventListener('click', () => {
+                if (!state.videoLoaded) return;
+                dom.trimStartInput.value = dom.video.currentTime.toFixed(1);
+                validateTrimTimes();
+            });
+
+            dom.btnSetEndNow.addEventListener('click', () => {
+                if (!state.videoLoaded) return;
+                dom.trimEndInput.value = dom.video.currentTime.toFixed(1);
+                validateTrimTimes();
+            });
+
+            // =================================================================
+            // 8. CROP, CAPTION & UI CONTROL LISTENERS
+            // =================================================================
+            function updateCropX(val) {
+                state.cropXPercent = parseFloat(val);
+                dom.cropXSlider.value = state.cropXPercent;
+                dom.cropXValueLabel.textContent = `${Math.round(state.cropXPercent)}%`;
+
+                // Highlight tombol preset yang cocok
+                dom.cropPresetBtns.forEach(btn => {
+                    const presetVal = parseFloat(btn.dataset.crop);
+                    if (Math.abs(presetVal - state.cropXPercent) < 1) {
+                        btn.className = 'crop-preset-btn py-2 px-2 rounded-lg bg-cyan-500/20 border border-cyan-500 text-xs font-semibold text-cyan-300 transition flex items-center justify-center gap-1';
+                    } else {
+                        btn.className = 'crop-preset-btn py-2 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center justify-center gap-1';
+                    }
+                });
+
+                if (dom.video.paused) renderCanvasFrame(true);
+            }
+
+            dom.cropXSlider.addEventListener('input', (e) => updateCropX(e.target.value));
+            dom.cropPresetBtns.forEach(btn => {
+                btn.addEventListener('click', () => updateCropX(btn.dataset.crop));
+            });
+
+            // Caption Text
+            dom.captionText.addEventListener('input', (e) => {
+                state.captionText = e.target.value;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            dom.btnClearCaption.addEventListener('click', () => {
+                dom.captionText.value = '';
+                state.captionText = '';
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            // Font Family
+            dom.fontFamilySelect.addEventListener('change', (e) => {
+                state.fontFamily = e.target.value;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            // Alignment
+            dom.alignBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.textAlign = btn.dataset.align;
+                    dom.alignBtns.forEach(b => {
+                        if (b.dataset.align === state.textAlign) {
+                            b.className = 'align-btn py-1.5 rounded text-xs font-semibold bg-cyan-500 text-slate-950 transition';
+                        } else {
+                            b.className = 'align-btn py-1.5 rounded text-xs font-medium text-slate-400 hover:text-white transition';
+                        }
+                    });
+                    if (dom.video.paused) renderCanvasFrame(true);
+                });
+            });
+
+            // Font Size & Width
+            dom.fontSizeSlider.addEventListener('input', (e) => {
+                state.fontSize = parseInt(e.target.value, 10);
+                dom.fontSizeLabel.textContent = `${state.fontSize}px`;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            dom.captionWidthSlider.addEventListener('input', (e) => {
+                state.captionWidthPercent = parseInt(e.target.value, 10);
+                dom.captionWidthLabel.textContent = `${state.captionWidthPercent}%`;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            // Font Color & Outline
+            dom.fontColorPicker.addEventListener('input', (e) => {
+                state.fontColor = e.target.value.toUpperCase();
+                dom.fontColorHex.textContent = state.fontColor;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            dom.outlineColorPicker.addEventListener('input', (e) => {
+                state.outlineColor = e.target.value;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            dom.outlineSizeSlider.addEventListener('input', (e) => {
+                state.outlineSize = parseFloat(e.target.value);
+                dom.outlineSizeLabel.textContent = `${state.outlineSize}px`;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            // Caption Background
+            dom.bgModeSelect.addEventListener('change', (e) => {
+                state.bgMode = e.target.value;
+                if (state.bgMode === 'none') {
+                    dom.bgControlsGroup.classList.add('opacity-40', 'pointer-events-none');
+                } else {
+                    dom.bgControlsGroup.classList.remove('opacity-40', 'pointer-events-none');
+                }
+
+                if (state.bgMode === 'semi') {
+                    dom.bgOpacityWrapper.classList.remove('opacity-40', 'pointer-events-none');
+                } else {
+                    dom.bgOpacityWrapper.classList.add('opacity-40', 'pointer-events-none');
+                }
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            dom.bgColorPicker.addEventListener('input', (e) => {
+                state.bgColor = e.target.value;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            dom.bgOpacitySlider.addEventListener('input', (e) => {
+                state.bgOpacity = parseInt(e.target.value, 10);
+                dom.bgOpacityLabel.textContent = `${state.bgOpacity}%`;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            // Caption Position
+            function updatePosY(val) {
+                state.posYPercent = parseInt(val, 10);
+                dom.posYSlider.value = state.posYPercent;
+                dom.posYLabel.textContent = `${state.posYPercent}%`;
+
+                dom.posPresetBtns.forEach(btn => {
+                    if (parseInt(btn.dataset.posy, 10) === state.posYPercent) {
+                        btn.className = 'pos-preset-btn px-2.5 py-1 rounded bg-cyan-500/20 text-[11px] text-cyan-300 border border-cyan-500';
+                    } else {
+                        btn.className = 'pos-preset-btn px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700';
+                    }
+                });
+
+                if (dom.video.paused) renderCanvasFrame(true);
+            }
+
+            dom.posPresetBtns.forEach(btn => {
+                btn.addEventListener('click', () => updatePosY(btn.dataset.posy));
+            });
+
+            dom.posYSlider.addEventListener('input', (e) => updatePosY(e.target.value));
+
+            dom.posXSlider.addEventListener('input', (e) => {
+                state.posXPercent = parseInt(e.target.value, 10);
+                dom.posXLabel.textContent = `${state.posXPercent}%`;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            // Safe Zone Toggle
+            dom.toggleSafeZone.addEventListener('change', (e) => {
+                state.showSafeZone = e.target.checked;
+                if (dom.video.paused) renderCanvasFrame(true);
+            });
+
+            // =================================================================
+            // 9. EXPORT VIDEO ENGINE (CANVAS + WEB AUDIO API + MEDIARECORDER)
+            // =================================================================
+            function getSupportedMimeType() {
+                const types = [
+                    'video/webm;codecs=vp9,opus',
+                    'video/webm;codecs=vp8,opus',
+                    'video/webm;codecs=h264,opus',
+                    'video/webm',
+                    'video/mp4'
+                ];
+                for (const type of types) {
+                    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) {
+                        return type;
+                    }
+                }
+                return '';
+            }
+
+            async function exportClippedVideo() {
+                if (!state.videoLoaded || state.isExporting) return;
+                if (!validateTrimTimes()) return;
+
+                if (typeof MediaRecorder === 'undefined' || !dom.canvas.captureStream) {
+                    showError('Browser Anda tidak mendukung MediaRecorder API atau Canvas CaptureStream untuk export video.');
+                    return;
+                }
+
+                const mimeType = getSupportedMimeType();
+                if (!mimeType) {
+                    showError('Browser tidak mendukung codec perekaman video (WebM/VP8/VP9). Gunakan Chrome, Edge, atau Firefox versi terbaru.');
+                    return;
+                }
+
+                hideError();
+                state.isExporting = true;
+                state.isPreviewingClip = false;
+                dom.video.pause();
+
+                // UI Lock & Show Export Overlay
+                enableEditorControls(false);
+                dom.exportOverlay.classList.remove('hidden');
+                dom.exportProgressBar.style.width = '0%';
+                dom.exportProgressText.textContent = '0%';
+                setStatus('exporting', 'Mengekspor Video...');
+
+                try {
+                    // 1. Setup Web Audio API untuk menangkap audio asli secara sinkron
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!audioCtx && AudioContextClass) {
+                        audioCtx = new AudioContextClass();
+                        audioSourceNode = audioCtx.createMediaElementSource(dom.video);
+                        audioDestNode = audioCtx.createMediaStreamDestination();
+                        
+                        // Hubungkan ke destination perekaman & speaker (agar tetap terdengar)
+                        audioSourceNode.connect(audioDestNode);
+                        audioSourceNode.connect(audioCtx.destination);
+                    }
+
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        await audioCtx.resume();
+                    }
+
+                    // 2. Capture Video Stream dari Canvas 1080x1920 @ 30 FPS
+                    const canvasStream = dom.canvas.captureStream(30);
+                    const combinedStream = new MediaStream();
+
+                    // Tambahkan track video dari canvas
+                    canvasStream.getVideoTracks().forEach(track => combinedStream.addTrack(track));
+
+                    // Tambahkan track audio dari Web Audio API jika tersedia
+                    if (audioDestNode && audioDestNode.stream) {
+                        audioDestNode.stream.getAudioTracks().forEach(track => combinedStream.addTrack(track));
+                    }
+
+                    // 3. Inisialisasi MediaRecorder dengan bitrate tinggi agar tajam di 1080x1920
+                    const recorder = new MediaRecorder(combinedStream, {
+                        mimeType: mimeType,
+                        videoBitsPerSecond: 8_000_000 // 8 Mbps untuk kualitas tinggi
+                    });
+
+                    const recordedChunks = [];
+                    recorder.ondataavailable = (event) => {
+                        if (event.data && event.data.size > 0) {
+                            recordedChunks.push(event.data);
+                        }
+                    };
+
+                    // Promise untuk menunggu proses selesai
+                    const recordingFinished = new Promise((resolve, reject) => {
+                        recorder.onstop = () => resolve();
+                        recorder.onerror = (e) => reject(e.error || new Error('MediaRecorder error'));
+                    });
+
+                    // 4. Seek ke waktu mulai trim & tunggu siap
+                    dom.video.currentTime = state.trimStart;
+                    await new Promise(resolve => {
+                        const onSeeked = () => {
+                            dom.video.removeEventListener('seeked', onSeeked);
+                            resolve();
+                        };
+                        dom.video.addEventListener('seeked', onSeeked);
+                    });
+
+                    // Render frame pertama tanpa safe zone sebelum mulai rekam
+                    renderCanvasFrame(false);
+
+                    // 5. Mulai perekaman & putar video
+                    recorder.start(100);
+                    await dom.video.play();
+
+                    const totalClipDuration = state.trimEnd - state.trimStart;
+
+                    // Monitor progress selama perekaman berlangsung
+                    const monitorInterval = setInterval(() => {
+                        const elapsed = dom.video.currentTime - state.trimStart;
+                        const percent = Math.min(100, Math.max(0, (elapsed / totalClipDuration) * 100));
+                        dom.exportProgressBar.style.width = `${percent.toFixed(1)}%`;
+                        dom.exportProgressText.textContent = `${Math.round(percent)}%`;
+
+                        // Hentikan perekaman tepat saat mencapai trimEnd
+                        if (dom.video.currentTime >= state.trimEnd || dom.video.ended) {
+                            clearInterval(monitorInterval);
+                            dom.video.pause();
+                            if (recorder.state === 'recording') {
+                                recorder.stop();
+                            }
+                        }
+                    }, 50);
+
+                    await recordingFinished;
+
+                    // 6. Buat File & Trigger Download Otomatis
+                    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+                    const blob = new Blob(recordedChunks, { type: mimeType });
+                    const downloadUrl = URL.createObjectURL(blob);
+
+                    const cleanBaseName = state.fileName.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9-_]/g, '_') || 'techreview-clip';
+                    const outputFilename = `${cleanBaseName}-9x16.${ext}`;
+
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = downloadUrl;
+                    a.download = outputFilename;
+                    document.body.appendChild(a);
+                    a.click();
+
+                    setTimeout(() => {
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(downloadUrl);
+                    }, 1000);
+
+                    setStatus('ready', 'Export Selesai!');
+
+                } catch (err) {
+                    console.error('Export Error:', err);
+                    showError(`Proses export gagal: ${err.message || 'Terjadi kesalahan saat merender video.'}`);
+                } finally {
+                    // Kembalikan UI ke keadaan normal
+                    state.isExporting = false;
+                    dom.exportOverlay.classList.add('hidden');
+                    enableEditorControls(true);
+                    renderCanvasFrame(true);
+                }
+            }
+
+            dom.btnExportVideo.addEventListener('click', exportClippedVideo);
+        });
+    </script>
+</body>
+</html>
